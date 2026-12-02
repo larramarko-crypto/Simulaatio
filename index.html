@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maakeskinen kehämalli vs. aurinkokeskinen dynamiikka</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --text: #eef2f7;
+      --muted: #9fb0c7;
+      --accent: #58a6ff;
+      --border: #253247;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      padding: 2rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 0.5rem; font-size: 1.75rem; }
+    p.lead { margin: 0; color: var(--muted); }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .card h2 { margin-top: 0; font-size: 1.2rem; }
+    .btn {
+      display: inline-block;
+      margin-top: 0.75rem;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #06101d;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    label { display: block; margin-top: 0.75rem; font-size: 0.9rem; color: var(--muted); }
+    input, textarea {
+      width: 100%;
+      margin-top: 0.25rem;
+      padding: 0.6rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d131d;
+      color: var(--text);
+      font-family: inherit;
+    }
+    button {
+      margin-top: 0.75rem;
+      padding: 0.6rem 1.1rem;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #06101d;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .comment-item {
+      border-top: 1px solid var(--border);
+      padding-top: 0.75rem;
+      margin-top: 0.75rem;
+    }
+    .comment-author { font-weight: 600; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Pakotettu kinematiikka vs. painovoimadynamiikka</h1>
+    <p class="lead">Vertailusivusto maakeskisen kehämallin ja aurinkokeskisen N-kappaleen painovoimamallin välillä (1613-kohteet, Uranus, Neptunus, Pluto ja 440+ kuuta).</p>
+  </header>
+  <main>
+    <section class="grid">
+      <article class="card">
+        <h2>Maakeskinen 3D-malli</h2>
+        <p>Maa on kiinteässä pisteessä (0,0,0) ja kohteiden liike määräytyy kehäkaavoilla.</p>
+        <a class="btn" href="geocentric_3d_simulation.html">Avaa maakeskinen 3D</a>
+      </article>
+      <article class="card">
+        <h2>Aurinkokeskinen 3D-malli</h2>
+        <p>Vertaa N-kappaleen painovoimaintegrointia (F = G·m₁·m₂/r²) aurinkokeskiseen kinematiikkaan.</p>
+        <a class="btn" href="heliocentric_3d_simulation.html">Avaa aurinkokeskinen 3D</a>
+      </article>
+    </section>
+
+    <section class="card">
+      <h2>Vieraskommentit (ilman GitHub-tiliä)</h2>
+      <p class="lead">Paikallinen esikatselulomake nimimerkillä. Pysyvään julkiseen keskusteluun voit liittää ulkoisen palvelun (esim. Cusdis tai CommentBox).</p>
+      <form id="commentForm">
+        <label for="nick">Nimimerkki</label>
+        <input id="nick" type="text" required placeholder="Esim. Vierailija" />
+        <label for="msg">Kommentti</label>
+        <textarea id="msg" rows="3" required placeholder="Kirjoita havaintosi mallista..."></textarea>
+        <button type="submit">Lähetä kommentti</button>
+      </form>
+      <div id="comments"></div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("commentForm");
+    const list = document.getElementById("comments");
+    const STORAGE_KEY = "sim_guest_comments_v1";
+
+    function renderComments() {
+      const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      list.innerHTML = items.map(c =>
+        `<div class="comment-item"><div class="comment-author">${escapeHtml(c.nick)}</div><div>${escapeHtml(c.msg)}</div></div>`
+      ).join("");
+    }
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+    }
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nick = document.getElementById("nick").value.trim();
+      const msg = document.getElementById("msg").value.trim();
+      if (!nick || !msg) return;
+      const items = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      items.unshift({ nick, msg });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      form.reset();
+      renderComments();
+    });
+    renderComments();
+  </script>
+</body>
+</html>

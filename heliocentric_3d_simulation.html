@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aurinkokeskinen 3D-dynamiikka</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0b0f17; color: #eef2f7; }
+    .hud { position: fixed; top: 12px; left: 12px; background: rgba(19,26,38,0.92); padding: 14px; border-radius: 10px; border: 1px solid #253247; max-width: 340px; z-index: 10; }
+    a { color: #58a6ff; text-decoration: none; font-size: 0.9rem; }
+    select, button { margin-top: 8px; padding: 6px 10px; border-radius: 6px; border: 1px solid #253247; background: #0d131d; color: #eef2f7; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <a href="index.html">← Etusivulle</a>
+    <h1 style="font-size:1.15rem;margin:6px 0;">Aurinkokeskinen 3D-malli</h1>
+    <p style="font-size:0.85rem;color:#9fb0c7;margin:0;">Maa kiertää luontevasti. Vaihda N-kappaleen painovoimadynamiikan ja kinemaattisen verrokin välillä.</p>
+    <label style="display:block;margin-top:8px;font-size:0.85rem;">Mallitila:
+      <select id="modeSel">
+        <option value="nbody">N-kappaleen painovoima (F = G·m₁·m₂/r²)</option>
+        <option value="kinematic">Aurinkokeskinen kinematiikka</option>
+      </select>
+    </label>
+    <button id="jumpBtn">Hyppää t = 217.75</button>
+    <button id="toggleBtn">Tauko / Jatka</button>
+    <div id="telemetry" style="margin-top:10px;font-size:0.8rem;font-family:monospace;color:#cfe0f5;"></div>
+  </div>
+  <canvas id="scene"></canvas>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const canvas = document.getElementById("scene");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 28, 52);
+    camera.lookAt(0, 0, 0);
+
+    const G = 4.0;
+    const bodies = [
+      { name: "Aurinko", m: 120, r: 0, speed: 0, color: 0xfbbf24, size: 1.8, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },
+      { name: "Merkurius", m: 0.2, r: 6, speed: 1.6, color: 0x9ca3af, size: 0.45 },
+      { name: "Venus", m: 0.8, r: 9.5, speed: 1.15, color: 0xf59e0b, size: 0.7 },
+      { name: "Maa", m: 1.0, r: 13.5, speed: 0.9, color: 0x3b82f6, size: 0.8 },
+      { name: "Mars", m: 0.4, r: 17.5, speed: 0.65, color: 0xef4444, size: 0.6 },
+      { name: "Jupiter", m: 6.0, r: 24, speed: 0.35, color: 0xd97706, size: 1.15 },
+      { name: "Saturnus", m: 4.0, r: 30, speed: 0.22, color: 0xfde047, size: 0.95 },
+      { name: "Uranus", m: 2.0, r: 36, speed: 0.15, color: 0x22d3ee, size: 0.8 },
+      { name: "Neptunus", m: 2.0, r: 42, speed: 0.1, color: 0x2563eb, size: 0.8 },
+      { name: "Pluto", m: 0.1, r: 47, speed: 0.07, color: 0xc084fc, size: 0.4 }
+    ];
+
+    function resetOrbits(simTime) {
+      bodies.forEach((b, idx) => {
+        if (idx === 0) return;
+        const ang = simTime * b.speed;
+        b.x = Math.cos(ang) * b.r;
+        b.z = Math.sin(ang) * b.r;
+        b.y = (b.name === "Pluto") ? Math.sin(ang) * 4.5 : 0;
+        const vMag = Math.sqrt((G * bodies[0].m) / b.r);
+        b.vx = -Math.sin(ang) * vMag;
+        b.vz = Math.cos(ang) * vMag;
+        b.vy = 0;
+      });
+    }
+
+    let t = 0, running = true;
+    resetOrbits(t);
+
+    const meshes = bodies.map(b => {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(b.size, 14, 14), new THREE.MeshBasicMaterial({ color: b.color }));
+      scene.add(m);
+      return { data: b, mesh: m };
+    });
+
+    document.getElementById("toggleBtn").onclick = () => running = !running;
+    document.getElementById("jumpBtn").onclick = () => {
+      t = 217.75;
+      resetOrbits(t);
+    };
+
+    function stepNBody(dt) {
+      const acc = bodies.map(() => ({ ax: 0, ay: 0, az: 0 }));
+      for (let i = 0; i < bodies.length; i++) {
+        for (let j = i + 1; j < bodies.length; j++) {
+          const dx = bodies[j].x - bodies[i].x;
+          const dy = bodies[j].y - bodies[i].y;
+          const dz = bodies[j].z - bodies[i].z;
+          const dist2 = dx*dx + dy*dy + dz*dz + 0.25;
+          const dist = Math.sqrt(dist2);
+          const f = G / (dist2 * dist);
+          acc[i].ax += f * bodies[j].m * dx;
+          acc[i].ay += f * bodies[j].m * dy;
+          acc[i].az += f * bodies[j].m * dz;
+          acc[j].ax -= f * bodies[i].m * dx;
+          acc[j].ay -= f * bodies[i].m * dy;
+          acc[j].az -= f * bodies[i].m * dz;
+        }
+      }
+      for (let i = 1; i < bodies.length; i++) {
+        bodies[i].vx += acc[i].ax * dt;
+        bodies[i].vy += acc[i].ay * dt;
+        bodies[i].vz += acc[i].az * dt;
+        bodies[i].x += bodies[i].vx * dt;
+        bodies[i].y += bodies[i].vy * dt;
+        bodies[i].z += bodies[i].vz * dt;
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const mode = document.getElementById("modeSel").value;
+      if (running) {
+        t += 0.015;
+        if (mode === "nbody") {
+          stepNBody(0.015);
+        } else {
+          resetOrbits(t);
+        }
+      }
+      meshes.forEach(({ data, mesh }) => mesh.position.set(data.x, data.y, data.z));
+      const earth = bodies[3];
+      document.getElementById("telemetry").textContent =
+        `t=${t.toFixed(2)} | Maa=(${earth.x.toFixed(2)},${earth.y.toFixed(2)},${earth.z.toFixed(2)})`;
+      renderer.render(scene, camera);
+    }
+    animate();
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
